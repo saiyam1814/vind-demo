@@ -1,0 +1,31 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: vind-demo
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: vind-demo
+  template:
+    metadata:
+      labels:
+        app: vind-demo
+    spec:
+      containers:
+      - name: vind-demo
+        image: nginx:alpine
+        ports:
+        - containerPort: 80
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: vind-demo
+spec:
+  type: ClusterIP
+  ports:
+  - port: 80
+    targetPort: 80
+  selector:
+    app: vind-demo

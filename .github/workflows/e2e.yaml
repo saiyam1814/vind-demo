@@ -1,0 +1,59 @@
+name: E2E Tests with vind
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Create vind cluster
+        uses: loft-sh/setup-vind@v1
+        with:
+          name: e2e-cluster
+
+      - name: Verify cluster
+        run: |
+          echo "=== Nodes ==="
+          kubectl get nodes -o wide
+          echo "=== Namespaces ==="
+          kubectl get namespaces
+          echo "=== System Pods ==="
+          kubectl get pods -A
+
+      - name: Deploy application
+        run: |
+          kubectl apply -f k8s/deployment.yaml
+          kubectl rollout status deployment/vind-demo --timeout=180s
+
+      - name: Verify deployment
+        run: |
+          echo "=== Pods ==="
+          kubectl get pods -o wide
+          echo "=== Services ==="
+          kubectl get svc
+          echo "=== Deployment ==="
+          kubectl get deployment vind-demo
+
+          READY=$(kubectl get deployment vind-demo -o jsonpath='{.status.readyReplicas}')
+          if [ "$READY" != "3" ]; then
+            echo "Expected 3 ready replicas, got $READY"
+            exit 1
+          fi
+          echo "All 3 replicas are ready!"
+
+      - name: Test service connectivity
+        run: |
+          SVC_IP=$(kubectl get svc vind-demo -o jsonpath='{.spec.clusterIP}')
+          echo "Service ClusterIP: $SVC_IP"
+          kubectl run curl-test --image=curlimages/curl:latest \
+            --restart=Never --rm -i --timeout=60s \
+            -- curl -sf http://$SVC_IP
